@@ -1,3 +1,4 @@
+
 # My Photos
 
 A personal photo cloud using [Immich](https://immich.app/), Docker Compose, and a named [Tailscale Service](https://tailscale.com/docs/features/tailscale-services). The project follows the manual helper-script approach of [homelab](https://github.com/chlandori/homelab). Immich listens on the host's loopback interface; Tailscale Serve provides HTTPS access within the tailnet.
