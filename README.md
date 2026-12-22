@@ -64,7 +64,20 @@ Stopping the Compose stack does not remove its persistent storage or the Tailsca
 
 ## Backups and recovery
 
-**This project does not automate backups.** Immich's scheduled database dumps are stored under `UPLOAD_LOCATION/backups`, on the same storage as the uploads; they are not an independent backup and do not contain the photos or videos. Back up the media and a consistent database dump to separate storage, preferably using a 3-2-1 strategy. For a consistent snapshot, follow the [Immich backup and restore guide](https://docs.immich.app/administration/backup-and-restore/); if backing up while the server is running, back up the database first and the files second. Keep original data intact until a restore to a separate test environment has been verified.
+The `backup/` folder provides a nightly rsync mirror of the library (`/mnt/storage1/immich/library/`) to `/mnt/wdred/immich-backup/current`, run by a systemd timer at 03:00 America/New_York. Files deleted or replaced at the source are kept in `/mnt/wdred/immich-backup/_deleted/<date>` for 30 days. Edit `backup/backup.conf` to change paths or retention.
+
+```bash
+bash backup/install.sh            # install and enable the timer (uses sudo; service runs as the invoking user)
+bash backup/backup.sh --dry-run   # preview a run
+sudo systemctl start immich-backup.service   # run now
+systemctl list-timers immich-backup.timer
+journalctl -u immich-backup.service
+bash backup/install.sh --uninstall
+```
+
+The user must be able to read the whole library and write to the destination. The script refuses to run if the source is empty or the destination is not a mount point. To restore, rsync from `current/` (or `_deleted/<date>/`) back to the library with the stack stopped.
+
+**This mirror alone is not a complete strategy.** Immich's scheduled database dumps are stored under `UPLOAD_LOCATION/backups`, so the rsync copies them, but they are not an independent backup and do not contain the photos or videos. The mirror is on the same host; keep another copy elsewhere. Back up the media and a consistent database dump to separate storage, preferably using a 3-2-1 strategy. For a consistent snapshot, follow the [Immich backup and restore guide](https://docs.immich.app/administration/backup-and-restore/); if backing up while the server is running, back up the database first and the files second. Keep original data intact until a restore to a separate test environment has been verified.
 
 The model cache can be recreated. The server's `./cache`, database directory, and media directory persist across normal container restarts. Do not use `docker compose down -v` as routine cleanup.
 
