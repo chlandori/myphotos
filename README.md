@@ -66,16 +66,39 @@ Stopping the Compose stack does not remove its persistent storage or the Tailsca
 
 The `backup/` folder provides a nightly rsync mirror of the library (`/mnt/storage1/immich/library/`) to `/mnt/wdred/immich-backup/current`, run by a systemd timer at 03:00 America/New_York. Files deleted or replaced at the source are kept in `/mnt/wdred/immich-backup/_deleted/<date>` for 30 days. Edit `backup/backup.conf` to change paths or retention.
 
+On Ubuntu, install the backup and permissions tools:
+
 ```bash
-bash backup/install.sh            # install and enable the timer (uses sudo; service runs as the invoking user)
+sudo apt update
+sudo apt install rsync acl
+```
+
+Run the following as the non-root user that will run the backup. These ACLs grant that user read access to existing source files and write access to the destination, and set default ACLs for new entries. They modify permissions on existing files and require filesystem ACL support. Replace the paths if you changed `backup/backup.conf`; `DEST` must already exist on the mounted backup disk.
+
+```bash
+BACKUP_USER="$(id -un)"
+if mountpoint -q /mnt/wdred && test -d /mnt/wdred/immich-backup; then
+  sudo find /mnt/storage1/immich/library -xdev \( -type f -o -type d \) -exec setfacl -m "u:${BACKUP_USER}:rX" {} + &&
+  sudo find /mnt/storage1/immich/library -xdev -type d -exec setfacl -m "d:u:${BACKUP_USER}:rX" {} + &&
+  sudo find /mnt/wdred/immich-backup -xdev \( -type f -o -type d \) -exec setfacl -m "u:${BACKUP_USER}:rwX" {} + &&
+  sudo find /mnt/wdred/immich-backup -xdev -type d -exec setfacl -m "d:u:${BACKUP_USER}:rwx" {} +
+else
+  echo "Mount /mnt/wdred and create its immich-backup directory first." >&2
+fi
+```
+
+The user also needs execute (traverse) access to the parent directories; inspect them with `namei -l /mnt/storage1/immich/library` and `namei -l /mnt/wdred/immich-backup`. The `-xdev` commands do not cover nested filesystems. Applications can restrict inherited ACLs on new files, so verify future backups can still read them.
+
+```bash
 bash backup/backup.sh --dry-run   # preview a run
+bash backup/install.sh            # install and enable the timer (uses sudo; service runs as the invoking user)
 sudo systemctl start immich-backup.service   # run now
 systemctl list-timers immich-backup.timer
 journalctl -u immich-backup.service
 bash backup/install.sh --uninstall
 ```
 
-The user must be able to read the whole library and write to the destination. The script refuses to run if the source is empty or the destination is not a mount point. To restore, rsync from `current/` (or `_deleted/<date>/`) back to the library with the stack stopped.
+The user must be able to read the whole library and write to the destination. The script refuses to run if the source is empty, `DEST_MOUNT` is not mounted, or the existing `DEST` directory resolves outside that mount. If changing paths, also update the mount and write paths in `backup/systemd/immich-backup.service` and reinstall the units. To restore, rsync from `current/` (or `_deleted/<date>/`) back to the library with the stack stopped.
 
 **This mirror alone is not a complete strategy.** Immich's scheduled database dumps are stored under `UPLOAD_LOCATION/backups`, so the rsync copies them, but they are not an independent backup and do not contain the photos or videos. The mirror is on the same host; keep another copy elsewhere. Back up the media and a consistent database dump to separate storage, preferably using a 3-2-1 strategy. For a consistent snapshot, follow the [Immich backup and restore guide](https://docs.immich.app/administration/backup-and-restore/); if backing up while the server is running, back up the database first and the files second. Keep original data intact until a restore to a separate test environment has been verified.
 

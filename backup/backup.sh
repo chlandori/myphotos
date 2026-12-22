@@ -25,8 +25,18 @@ if [[ ! -d "$SRC" ]] || [[ -z "$(ls -A "$SRC" 2>/dev/null)" ]]; then
   log "source ${SRC} is missing or empty; refusing to run" >&2
   exit 1
 fi
-if ! mountpoint -q "$DEST"; then
-  log "destination ${DEST} is not a mounted filesystem; refusing to run" >&2
+if ! mountpoint -q "$DEST_MOUNT"; then
+  log "destination mount ${DEST_MOUNT} is not mounted; refusing to run" >&2
+  exit 1
+fi
+if [[ ! -d "$DEST" ]]; then
+  log "destination ${DEST} is missing; refusing to run" >&2
+  exit 1
+fi
+dest_path="$(realpath -e -- "$DEST")"
+mount_path="$(realpath -e -- "$DEST_MOUNT")"
+if [[ "$dest_path" != "$mount_path" && "$dest_path" != "${mount_path%/}/"* ]]; then
+  log "destination ${DEST} is outside ${DEST_MOUNT}; refusing to run" >&2
   exit 1
 fi
 
