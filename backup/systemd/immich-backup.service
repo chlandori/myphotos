@@ -1,0 +1,14 @@
+[Unit]
+Description=Rsync backup of the Immich library
+RequiresMountsFor=/mnt/storage1 /mnt/wdred
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=/usr/bin/env bash @BACKUP_DIR@/backup.sh
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+ProtectHome=read-only
+ProtectSystem=strict
+ReadWritePaths=/mnt/wdred/immich-backup /tmp

@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Immich library backup at 03:00 America/New_York
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target
